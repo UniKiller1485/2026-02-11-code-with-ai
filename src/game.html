@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lloyd's Splash Game</title>
+    <style>
+      html,body{height:100%;margin:0;font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Arial;background:linear-gradient(180deg,#07110b,#0b1713);color:#e6e6dc;display:grid;place-items:center}
+      .layout{display:flex;gap:18px;align-items:flex-start}
+      .game{width:640px;max-width:68vw;padding:28px;border-radius:14px;background:linear-gradient(180deg,rgba(10,8,6,0.08),rgba(4,6,4,0.6));box-shadow:0 14px 40px rgba(0,0,0,0.6);border:1px solid rgba(0,0,0,0.45);} 
+      .shop{width:220px;background:linear-gradient(180deg,#0b110d,#08100b);border-radius:12px;padding:12px;color:#efe6c8;border:1px solid rgba(255,255,255,0.02);box-shadow:0 8px 30px rgba(0,0,0,0.6);}
+      .shop h3{margin:4px 0 8px;font-size:1rem;text-align:center}
+      .shop-item{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,0.02);cursor:pointer}
+      .shop-item.disabled{opacity:0.45;cursor:not-allowed}
+      .shop-emoji{font-size:22px;margin-right:10px}
+      .shop-cost{font-weight:700;color:#d9c89a}
+      .shop-desc{display:block;font-size:12px;color:#cfc6a8;opacity:0.9;margin-left:32px;margin-top:4px}
+      /* tooltip */
+      .tooltip{position:fixed;pointer-events:none;padding:8px 10px;border-radius:8px;background:linear-gradient(180deg,#0b0b06,#1a1a10);color:#efe6c8;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,0.6);transform-origin:center bottom;opacity:0;transform:scale(0.88) translateY(6px);transition:all 180ms cubic-bezier(.2,.9,.2,1)}
+      .tooltip.visible{opacity:1;transform:scale(1) translateY(0)}
+      .msg.gain{font-weight:900;color:#d9ffb8;font-size:1.1rem;animation:gainPop 800ms ease forwards}
+      @keyframes gainPop{0%{transform:translateY(0) scale(1);opacity:1}60%{transform:translateY(-12px) scale(1.06);opacity:1}100%{transform:translateY(-28px) scale(1);opacity:0}}
+      h1{margin:0 0 14px;font-size:1.45rem;text-shadow:0 6px 18px rgba(0,0,0,0.6);letter-spacing:0.6px}
+      #arena{position:relative;height:420px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#071912,#10261b);box-shadow:inset 0 6px 30px rgba(0,0,0,0.6);border:1px solid rgba(0,0,0,0.5)}
+      .coin{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:32px;line-height:1;padding:0;background:transparent;box-shadow:none;border:none;color:#efe6c8;cursor:pointer;transform-origin:center center;user-select:none}
+      .coin:hover{transform:translateY(-6px) scale(1.06)}
+      @keyframes popIn{0%{transform:scale(0.2);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1);opacity:1}}
+      .pop{animation:popIn .34s cubic-bezier(.2,.9,.2,1)}
+      .particle{position:absolute;pointer-events:none;font-size:18px;line-height:1;transform-origin:center center;transition:transform 900ms cubic-bezier(.2,.9,.2,1),opacity 900ms ease}
+      .coin .cp{position:absolute;pointer-events:none;width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.92);box-shadow:0 6px 14px rgba(0,0,0,0.25);transform:translateY(0) scale(0.9);opacity:0.95}
+      @keyframes cpRise{0%{transform:translateY(0) scale(0.9);opacity:0.95}60%{opacity:0.6}100%{transform:translateY(-44px) scale(0.3);opacity:0}}
+      .info{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+      .info div{font-weight:700;text-shadow:0 6px 18px rgba(0,0,0,0.6)}
+      button{padding:8px 12px;border-radius:8px;border:none;background:#1fb6d1;color:#042;cursor:pointer}
+      .controls{display:flex;gap:12px;align-items:center;margin-top:12px;justify-content:center;flex-wrap:wrap}
+      .muted{opacity:0.9;font-weight:600}
+      #debug{position:fixed;right:12px;bottom:12px;background:rgba(0,0,0,0.6);color:#fff;padding:8px 10px;border-radius:8px;font-size:12px;backdrop-filter:blur(4px);z-index:9999}
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <div class="game">
+      <h1>Lloyd's Tax Collector</h1>
+      <div id="arena" aria-label="game area"></div>
+      <div class="info">
+        <div>💰 Treasury: <strong id="treasury">0</strong></div>
+        <div>🧾 Tax per collection: <strong id="taxAmt">1</strong></div>
+        <div>🕵️ Auditors: <strong id="auditors">0</strong></div>
+        <div>📒 Ledger: <strong id="ledgerLvl">0</strong></div>
+        <div>🪙 Gold: <strong id="gold">0</strong></div>
+      </div>
+
+      <div class="controls">
+        <button id="upgrade-tax">Increase tax (cost: <span id="cost-tax">10</span>)</button>
+        <button id="recruit">Recruit collector (cost: <span id="cost-recruit">50</span>)</button>
+        <button id="hire-auditor">Hire Auditor (cost: <span id="cost-auditor">150</span>)</button>
+        <button id="upgrade-ledger">Upgrade Ledger (cost: <span id="cost-ledger">200</span>)</button>
+        <div class="muted">👥 Collectors: <strong id="collectors">0</strong></div>
+      </div>
+
+      <div style="display:flex;gap:12px;justify-content:center;margin-top:14px">
+        <button id="reset">Reset</button>
+        <a href="./index.html" style="text-decoration:none"><button>Back</button></a>
+      </div>
+
+      <p id="msg" style="margin-top:12px;opacity:0.95;text-align:center"></p>
+      </div>
+      <aside class="shop" id="shop" aria-label="upgrade shop"></aside>
+    </div>
+    <div id="debug" aria-hidden="true"></div>
+
+    <div id="debugPanel" style="position:fixed;left:12px;top:12px;z-index:99999;font-size:13px">
+      <button id="debugToggle" style="padding:6px 8px;border-radius:6px">☰ Debug</button>
+      <div id="debugContent" style="display:none;margin-top:8px;background:rgba(0,0,0,0.7);padding:8px;border-radius:8px;color:#efe6c8;box-shadow:0 8px 24px rgba(0,0,0,0.6);width:260px">
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button id="dbgAdd100_top" style="flex:1">+100</button>
+          <button id="dbgSave_top" style="flex:1">Save</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button id="dbgLoad_top" style="flex:1">Load</button>
+          <button id="dbgExport_top" style="flex:1">Export</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="dbgImport_top" style="flex:1">Import</button>
+          <button id="dbgClear_top" style="flex:1">Clear Save</button>
+        </div>
+        <div style="margin-top:8px;text-align:center">
+          <span id="saveState" style="display:inline-block;margin-top:6px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,0.4);color:#d9d9d2;font-size:12px">Not saved</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function(){
+        const arena = document.getElementById('arena');
+        const treasuryEl = document.getElementById('treasury');
+        const taxAmtEl = document.getElementById('taxAmt');
+        const collectorsEl = document.getElementById('collectors');
+        const goldEl = document.getElementById('gold');
+        const msg = document.getElementById('msg');
+
+        const upgradeBtn = document.getElementById('upgrade-tax');
+        const recruitBtn = document.getElementById('recruit');
+        const auditorBtn = document.getElementById('hire-auditor');
+        const ledgerBtn = document.getElementById('upgrade-ledger');
+        const resetBtn = document.getElementById('reset');
+
+        // Audio: lightweight WebAudio synth for effects
+        let audioCtx = null;
+        function ensureAudio(){ if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }}
+        function playTone(freq, time=0.08, type='sine', vol=0.12){ try{ ensureAudio(); const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = vol; o.connect(g); g.connect(audioCtx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + time); o.stop(audioCtx.currentTime + time + 0.02); }catch(e){}
+        }
+        function playChord(freqs, time=0.18, vol=0.08){ try{ ensureAudio(); const now = audioCtx.currentTime; freqs.forEach(f=>{ const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.type='sine'; o.frequency.value = f; g.gain.value = vol; o.connect(g); g.connect(audioCtx.destination); o.start(now); g.gain.exponentialRampToValueAtTime(0.001, now + time); o.stop(now + time + 0.02); }); }catch(e){}
+        }
+        function playEffect(name){ if(!window || typeof window === 'undefined') return; try{ if(name==='collect'){ playTone(880,0.09,'triangle',0.12); playTone(1320,0.06,'sine',0.06);} else if(name==='spawn'){ playTone(760,0.06,'sine',0.06);} else if(name==='upgrade'){ playChord([660,880,1100],0.16,0.08);} else if(name==='error'){ playTone(220,0.16,'sawtooth',0.12);} else if(name==='burst'){ playChord([1200,900,1500],0.12,0.09);} }catch(e){}
+        }
+        // allow user gesture to resume audio context
+        document.addEventListener('click', function once(){ ensureAudio(); document.removeEventListener('click', once); }, {capture:true, once:true});
+
+        let treasury = 0;
+        let taxAmount = 1;
+        let collectors = 0;
+        let auditors = 0; // increases collectors' efficiency
+        let ledgerLvl = 0; // reduces spawn interval (more opportunities)
+        let spawnDelay = 1200; // ms
+        let gold = 0;
+        let goldEnabled = false;
+
+        // costs
+        function costForTax(){ return Math.max(10, Math.floor(10 * Math.pow(1.8, taxAmount-1))); }
+        function costForRecruit(){ return Math.max(50, 50 + collectors * 40); }
+        function costForAuditor(){ return Math.max(150, Math.floor(150 + auditors * 120)); }
+        function costForLedger(){ return Math.max(200, Math.floor(200 * Math.pow(1.6, ledgerLvl))); }
+
+        // spawn coins (tax opportunities)
+        function rand(min,max){ return Math.floor(Math.random()*(max-min))+min }
+
+        function spawnCoin(){
+          const coin = document.createElement('div');
+          coin.className = 'coin';
+          const size = rand(28,44);
+          coin.style.fontSize = size + 'px';
+          // position the emoji within the arena
+          coin.style.left = rand(8, arena.clientWidth - 36) + 'px';
+          coin.style.top = rand(8, arena.clientHeight - 36) + 'px';
+          // use document/receipt emoji for tax marker
+          coin.textContent = '🧾';
+          arena.appendChild(coin);
+            coin.classList.add('pop');
+            // spawn sound
+            lastSpawn = Date.now(); updateDebug(); playEffect('spawn');
+
+            coin.addEventListener('click', function onClick(e){
+              // explosion of small coin emojis
+              const rect = arena.getBoundingClientRect();
+              const cx = (e.clientX - rect.left);
+              const cy = (e.clientY - rect.top);
+              explodeAt(cx, cy, 10);
+              playEffect('burst');
+              collectTax(taxAmount);
+              playEffect('collect');
+              // screen particles too
+              emitParticlesAtScreen(e.clientX, e.clientY, 10, ['💸','🧾','💵']);
+              coin.remove();
+            });
+          // remove after some time
+          setTimeout(()=> coin.remove(), 6000);
+        }
+
+        // small particle explosion using emoji
+        function explodeAt(x,y,count){
+          for(let i=0;i<count;i++){
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.textContent = ['💸','🧾','💵'][Math.floor(Math.random()*3)];
+            p.style.left = (x - 12) + 'px';
+            p.style.top = (y - 12) + 'px';
+            arena.appendChild(p);
+            // random trajectory
+            const dx = rand(-140,140);
+            const dy = rand(-140,-20);
+            const rot = rand(-720,720);
+            // trigger transform in next frame
+            requestAnimationFrame(()=>{
+              p.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${(Math.random()*0.8)+0.6})`;
+              p.style.opacity = '0';
+            });
+            setTimeout(()=> p.remove(), 900);
+          }
+        }
+
+        // debug helpers
+        let lastSpawn = 0;
+        function updateDebug(){
+          const el = document.getElementById('debug');
+          if(!el) return;
+          const coins = arena ? arena.querySelectorAll('.coin').length : 0;
+          el.textContent = `Spawner: ${spawnInterval? 'running':'stopped'} | delay: ${spawnDelay}ms | lastSpawn: ${lastSpawn? new Date(lastSpawn).toLocaleTimeString() : 'never'} | coins: ${coins}`;
+        }
+        // update debug periodically
+        setInterval(updateDebug, 400);
+
+        // spawn interval management
+        let spawnInterval = null;
+        function restartSpawner(){
+          if(spawnInterval) clearInterval(spawnInterval);
+          spawnInterval = setInterval(spawnCoin, spawnDelay);
+        }
+
+        // Emit particles positioned by screen coordinates (for UI buttons and clicks)
+        function emitParticlesAtScreen(px, py, count, pool){
+          for(let i=0;i<count;i++){
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.position = 'fixed';
+            p.style.left = (px - 8) + 'px';
+            p.style.top = (py - 8) + 'px';
+            p.style.fontSize = (12 + Math.floor(Math.random()*10)) + 'px';
+            p.textContent = pool[Math.floor(Math.random()*pool.length)];
+            document.body.appendChild(p);
+            const dx = Math.floor(Math.random()*300 - 150);
+            const dy = Math.floor(Math.random()*-220 - 40);
+            const rot = Math.floor(Math.random()*720 - 360);
+            requestAnimationFrame(()=>{
+              p.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${(Math.random()*0.9)+0.6})`;
+              p.style.opacity = '0';
+            });
+            setTimeout(()=> p.remove(), 1000 + Math.floor(Math.random()*300));
+          }
+        }
+
+        function emitParticlesFromElement(el, count, pool){
+          const r = el.getBoundingClientRect();
+          emitParticlesAtScreen(r.left + r.width/2, r.top + r.height/2, count, pool);
+        }
+
+        function collectTax(amount){
+          // auditors increase the effective value per collector; direct clicks use taxAmount
+          treasury += amount;
+          treasuryEl.textContent = treasury;
+          // show a simple +amount indicator
+          msg.textContent = `+${amount}`;
+          msg.classList.remove('gain');
+          // trigger reflow then add to retrigger animation
+          void msg.offsetWidth;
+          msg.classList.add('gain');
+          updateCosts();
+          saveGame();
+        }
+
+        // collectors auto-collect per interval
+        let collectorTicker = null;
+        function startCollectors(){
+          if(collectorTicker) clearInterval(collectorTicker);
+          if(collectors > 0){
+            collectorTicker = setInterval(()=>{
+              // each auditor increases collectors' efficiency by +1 per auditor
+              const gained = collectors * (taxAmount + auditors);
+              treasury += gained;
+              treasuryEl.textContent = treasury;
+              msg.textContent = `Collectors brought in ${gained} coins.`;
+              updateCosts();
+            }, 2000);
+          }
+        }
+
+        function updateCosts(){
+          document.getElementById('cost-tax').textContent = costForTax();
+          document.getElementById('cost-recruit').textContent = costForRecruit();
+          document.getElementById('cost-auditor').textContent = costForAuditor();
+          document.getElementById('cost-ledger').textContent = costForLedger();
+          taxAmtEl.textContent = taxAmount;
+          collectorsEl.textContent = collectors;
+          document.getElementById('auditors').textContent = auditors;
+          document.getElementById('ledgerLvl').textContent = ledgerLvl;
+          if(typeof gold !== 'undefined' && goldEl) goldEl.textContent = gold;
+          }
+
+          // ----- Shop: permanent one-time upgrades -----
+          const shopEl = document.getElementById('shop');
+          const upgrades = [
+            {id:'taxbook', emoji:'📈', name:'Tax Book', cost:300, purchased:false, desc:'Permanently +3 tax per collection.', apply:()=>{ taxAmount += 3; updateCosts(); }},
+            {id:'recruitpack', emoji:'👥', name:'Recruit Pack', cost:400, purchased:false, desc:'Permanently +2 collectors (auto income).', apply:()=>{ collectors += 2; startCollectors(); updateCosts(); }},
+            {id:'auditoffice', emoji:'🕵️', name:'Audit Office', cost:600, purchased:false, desc:'Permanently +2 auditors (boosts collectors).', apply:()=>{ auditors += 2; startCollectors(); updateCosts(); }},
+            {id:'ancientledger', emoji:'📒', name:'Ancient Ledger', cost:500, purchased:false, desc:'Permanently speeds spawn rate significantly.', apply:()=>{ ledgerLvl += 1; spawnDelay = Math.max(250, Math.floor(spawnDelay * 0.7)); restartSpawner(); updateCosts(); }},
+            {id:'recordscroll', emoji:'📜', name:'Record Scroll', cost:350, purchased:false, desc:'Moderately speeds spawn rate.', apply:()=>{ spawnDelay = Math.max(300, Math.floor(spawnDelay * 0.85)); restartSpawner(); updateCosts(); }},
+            {id:'briefcase', emoji:'💼', name:'Briefcase', cost:700, purchased:false, desc:'Permanently +4 collectors.', apply:()=>{ collectors += 4; startCollectors(); updateCosts(); }},
+              {id:'treasury', emoji:'💰', name:'Treasury Boost', cost:800, purchased:false, desc:'Instantly grants +1000 coins.', apply:()=>{ treasury += 1000; treasuryEl.textContent = treasury; updateCosts(); }},
+              {id:'magnifier', emoji:'🔍', name:'Magnifier', cost:450, purchased:false, desc:'Permanently +1 auditor and +1 tax.', apply:()=>{ auditors += 1; taxAmount += 1; startCollectors(); updateCosts(); }},
+              {id:'goldmint', emoji:'🪙', name:'Gold Mint', cost:1500, purchased:false, desc:'Unlock gold currency and grant +50 gold. Gold can be spent on special upgrades.', apply:()=>{ goldEnabled = true; gold += 50; if(goldEl) goldEl.textContent = gold; updateCosts(); }}
+          ];
+
+          function saveGame(){
+            try{
+              const state = {
+                treasury, taxAmount, collectors, auditors, ledgerLvl, spawnDelay,
+                  upgrades: upgrades.map(u=>({id:u.id,purchased:u.purchased})),
+                  gold, goldEnabled
+              };
+              localStorage.setItem('lloydSave', JSON.stringify(state));
+              try{ const sv = document.getElementById('saveState'); if(sv){ sv.textContent = 'Saved • ' + new Date().toLocaleTimeString(); sv.style.background = 'linear-gradient(90deg,#113311,#225522)'; sv.style.color = '#eaffdf'; } }catch(e){}
+            }catch(e){}
+          }
+
+          function loadGame(){
+            try{
+              const raw = localStorage.getItem('lloydSave');
+              if(!raw) return;
+              const s = JSON.parse(raw);
+              if(typeof s.treasury==='number') treasury = s.treasury;
+              if(typeof s.taxAmount==='number') taxAmount = s.taxAmount;
+              if(typeof s.collectors==='number') collectors = s.collectors;
+              if(typeof s.auditors==='number') auditors = s.auditors;
+              if(typeof s.ledgerLvl==='number') ledgerLvl = s.ledgerLvl;
+              if(typeof s.spawnDelay==='number') spawnDelay = s.spawnDelay;
+              if(typeof s.gold==='number') gold = s.gold;
+              if(typeof s.goldEnabled==='boolean') goldEnabled = s.goldEnabled;
+              // apply purchased flags
+              if(Array.isArray(s.upgrades)){
+                s.upgrades.forEach(saved=>{
+                  const found = upgrades.find(u=>u.id===saved.id);
+                  if(found && saved.purchased) found.purchased = true;
+                });
+              }
+              // update UI and state
+              treasuryEl.textContent = treasury;
+              updateCosts();
+              if(goldEl) goldEl.textContent = gold;
+              if(collectors>0) startCollectors();
+              restartSpawner();
+                try{ const sv = document.getElementById('saveState'); if(sv){ sv.textContent = 'Loaded • ' + new Date().toLocaleTimeString(); sv.style.background = 'linear-gradient(90deg,#222222,#444444)'; sv.style.color = '#efe6c8'; } }catch(e){}
+            }catch(e){}
+          }
+
+          function renderShop(){
+            shopEl.innerHTML = '<h3>One-time Upgrades</h3>';
+            upgrades.forEach(u=>{
+              const it = document.createElement('div'); it.className = 'shop-item';
+              if(u.purchased) it.classList.add('disabled');
+              const left = document.createElement('div'); left.style.display='flex'; left.style.alignItems='center';
+              const em = document.createElement('div'); em.className='shop-emoji'; em.textContent = u.emoji;
+              const nmWrap = document.createElement('div');
+              const nm = document.createElement('div'); nm.textContent = u.name;
+              const desc = document.createElement('div'); desc.className = 'shop-desc'; desc.textContent = u.desc || '';
+              nmWrap.appendChild(nm); nmWrap.appendChild(desc);
+              left.appendChild(em); left.appendChild(nmWrap);
+              const right = document.createElement('div'); right.style.display='flex'; right.style.alignItems='center';
+              const cost = document.createElement('div'); cost.className='shop-cost'; cost.textContent = u.cost;
+              right.appendChild(cost);
+              it.appendChild(left); it.appendChild(right);
+              // click to buy
+              it.addEventListener('click', ()=>{
+                if(u.purchased) return;
+                if(treasury >= u.cost){
+                  treasury -= u.cost; treasuryEl.textContent = treasury;
+                  u.purchased = true;
+                  u.apply();
+                  it.classList.add('disabled');
+                  playEffect('upgrade');
+                  emitParticlesFromElement(it, 18, [u.emoji,'✨','🧾']);
+                  saveGame();
+                  // mark purchased visually
+                  desc.textContent = 'Purchased';
+                } else {
+                  playEffect('error');
+                  msg.textContent = 'Not enough coins';
+                }
+              });
+
+              // tooltip behavior
+              it.addEventListener('mouseenter', (ev)=>{
+                const t = document.getElementById('globalTooltip');
+                if(!t) return;
+                t.textContent = u.purchased ? 'Purchased' : (u.desc || '');
+                const r = it.getBoundingClientRect();
+                const tx = r.left + r.width/2;
+                const ty = r.top - 8;
+                t.style.left = (tx - 120) + 'px';
+                t.style.top = (ty - 40) + 'px';
+                t.classList.add('visible');
+              });
+              it.addEventListener('mouseleave', ()=>{
+                const t = document.getElementById('globalTooltip'); if(t) t.classList.remove('visible');
+              });
+              shopEl.appendChild(it);
+            });
+          }
+
+          // render after load
+          loadGame();
+          renderShop();
+
+          // create global tooltip element
+          (function(){
+            const t = document.createElement('div'); t.id = 'globalTooltip'; t.className = 'tooltip'; document.body.appendChild(t);
+          })();
+
+        upgradeBtn.addEventListener('click', function(){
+          const cost = costForTax();
+          if(treasury >= cost){ treasury -= cost; taxAmount += 1; treasuryEl.textContent = treasury; updateCosts(); msg.textContent = 'Tax increased!'; playEffect('upgrade'); }
+          else { msg.textContent = 'Not enough coins for that upgrade.'; playEffect('error'); }
+        });
+
+        // save after manual purchases
+        upgradeBtn.addEventListener('click', ()=> saveGame());
+
+        recruitBtn.addEventListener('click', function(){
+          const cost = costForRecruit();
+          if(treasury >= cost){ treasury -= cost; collectors += 1; treasuryEl.textContent = treasury; updateCosts(); startCollectors(); msg.textContent = 'New collector recruited.'; playEffect('upgrade'); emitParticlesFromElement(recruitBtn, 12, ['👥','🧾','💰']); }
+          else { msg.textContent = 'Not enough coins to recruit.'; playEffect('error'); }
+        });
+        recruitBtn.addEventListener('click', ()=> saveGame());
+
+        auditorBtn.addEventListener('click', function(){
+          const cost = costForAuditor();
+          if(treasury >= cost){ treasury -= cost; auditors += 1; treasuryEl.textContent = treasury; updateCosts(); startCollectors(); msg.textContent = 'Auditor hired — collectors improved.'; playEffect('upgrade'); emitParticlesFromElement(auditorBtn, 10, ['🕵️','🧾']); }
+          else { msg.textContent = 'Not enough coins to hire an auditor.'; playEffect('error'); }
+        });
+        auditorBtn.addEventListener('click', ()=> saveGame());
+
+        ledgerBtn.addEventListener('click', function(){
+          const cost = costForLedger();
+          if(treasury >= cost){
+            treasury -= cost;
+            ledgerLvl += 1; // speed up spawns
+            // reduce spawnDelay by 15% per level, clamp to 350ms
+            spawnDelay = Math.max(350, Math.floor(1200 * Math.pow(0.85, ledgerLvl)));
+            treasuryEl.textContent = treasury;
+            updateCosts();
+            restartSpawner();
+            msg.textContent = 'Ledger upgraded — tax appears faster.';
+            playEffect('upgrade');
+            emitParticlesFromElement(ledgerBtn, 14, ['📒','🧾','✨']);
+          } else { msg.textContent = 'Not enough coins to upgrade the ledger.'; playEffect('error'); }
+        });
+        ledgerBtn.addEventListener('click', ()=> saveGame());
+
+        resetBtn.addEventListener('click', function(){
+          treasury = 0; taxAmount = 1; collectors = 0; auditors = 0; ledgerLvl = 0; spawnDelay = 1200;
+          treasuryEl.textContent = treasury; taxAmtEl.textContent = taxAmount; collectorsEl.textContent = collectors; msg.textContent = '';
+          if(spawnInterval) clearInterval(spawnInterval);
+          if(collectorTicker) clearInterval(collectorTicker);
+          restartSpawner();
+          // clear saved state
+          try{ localStorage.removeItem('lloydSave'); }catch(e){}
+        });
+
+        // initialize
+        updateCosts();
+        restartSpawner();
+        // also start with a few coins
+        for(let i=0;i<3;i++) setTimeout(spawnCoin, i*300);
+
+        // debug buttons
+        const dbgAdd = document.getElementById('dbgAdd100');
+        // wire top-left debug controls
+        const dbgAddTop = document.getElementById('dbgAdd100_top');
+        if(dbgAddTop) dbgAddTop.addEventListener('click', ()=>{ treasury += 100; treasuryEl.textContent = treasury; updateCosts(); playEffect('upgrade'); saveGame(); });
+        const dbgSaveTop = document.getElementById('dbgSave_top');
+        if(dbgSaveTop) dbgSaveTop.addEventListener('click', ()=>{ saveGame(); msg.textContent = 'Saved'; setTimeout(()=> msg.textContent = '', 1200); });
+        const dbgLoadTop = document.getElementById('dbgLoad_top');
+        if(dbgLoadTop) dbgLoadTop.addEventListener('click', ()=>{ loadGame(); renderShop(); msg.textContent = 'Loaded'; setTimeout(()=> msg.textContent = '', 1200); });
+        const dbgExportTop = document.getElementById('dbgExport_top');
+        if(dbgExportTop) dbgExportTop.addEventListener('click', async ()=>{ try{ const data = localStorage.getItem('lloydSave') || ''; await navigator.clipboard.writeText(data); msg.textContent = 'Export copied'; setTimeout(()=> msg.textContent = '',1200); }catch(e){ msg.textContent = 'Export failed'; setTimeout(()=> msg.textContent = '',1200); } });
+        const dbgImportTop = document.getElementById('dbgImport_top');
+        if(dbgImportTop) dbgImportTop.addEventListener('click', ()=>{ const s = prompt('Paste save string:'); if(!s) return; try{ JSON.parse(s); localStorage.setItem('lloydSave', s); loadGame(); renderShop(); msg.textContent = 'Imported'; setTimeout(()=> msg.textContent = '',1200); }catch(e){ msg.textContent = 'Invalid data'; setTimeout(()=> msg.textContent = '',1200); } });
+        const dbgClearTop = document.getElementById('dbgClear_top');
+        if(dbgClearTop) dbgClearTop.addEventListener('click', ()=>{ try{ localStorage.removeItem('lloydSave'); msg.textContent = 'Save cleared'; setTimeout(()=> msg.textContent = '',1200); }catch(e){} });
+        const debugToggle = document.getElementById('debugToggle');
+        const debugContent = document.getElementById('debugContent');
+        if(debugToggle && debugContent) debugToggle.addEventListener('click', ()=>{ debugContent.style.display = debugContent.style.display === 'none' ? 'block' : 'none'; });
+        // reflect save-state on load
+        try{ const sv = document.getElementById('saveState'); if(sv){ sv.textContent = localStorage.getItem('lloydSave') ? 'Saved • ' + new Date().toLocaleTimeString() : 'Not saved'; } }catch(e){}
+      })();
+    </script>
+  </body>
+</html>

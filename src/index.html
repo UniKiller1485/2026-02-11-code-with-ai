@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <title>Who is lloyd?</title>
+    <style>
+      /* Base layout */
+      :root { --blue: #0b6ef0; --white: #ffffff; --green: #2dd4bf; --burn1: #ff4b1f; --burn2: #ff7a18; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        /* initial background image (user-provided) with a dark overlay for readability */
+        background-image: linear-gradient(rgba(4,12,28,0.48), rgba(4,12,28,0.36)), url('https://lloydfronterablog.wordpress.com/wp-content/uploads/2025/07/the-greatest-estate-developer.jpg?w=1024');
+        background-size: cover;
+        background-position: center center;
+        color: var(--white);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        display: grid;
+        place-items: center;
+        transition: background 600ms ease, box-shadow 400ms ease;
+      }
+
+      main { text-align: center; width: 100%; max-width: 760px; padding: 28px; position: relative; z-index: 1; }
+      .content { background: rgba(2,8,20,0.68); padding:28px; border-radius:16px; box-shadow:0 12px 40px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.04); color:#fff; }
+      h1 { font-size: 2.6rem; margin: 0 0 12px; letter-spacing: -0.02em; }
+      .question { display:inline-block; padding:18px 28px; border-radius:14px; background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03)); border:1px solid rgba(255,255,255,0.06); box-shadow: 0 8px 40px rgba(2,6,23,0.6); backdrop-filter: blur(6px); }
+      .question .fancy{ display:block; font-weight:800; font-size:1.4em; letter-spacing: -0.02em; }
+      .question .sub{ display:block; margin-top:6px; font-weight:500; font-size:0.78rem; opacity:0.95; }
+      form { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 12px; }
+      input[type="text"] {
+        padding: 12px 14px; border-radius: 10px; border: none; min-width: 260px; font-size: 1rem;
+        outline: none; box-shadow: 0 8px 30px rgba(2,6,23,0.45); background: rgba(255,255,255,0.08); color: var(--white);
+      }
+      button { padding: 10px 14px; border-radius: 8px; border: none; cursor: pointer; background: rgba(255,255,255,0.14); color: var(--white); }
+      button:active { transform: translateY(1px); }
+
+      /* Green lighting when correct */
+      body.correct {
+        color: #033027;
+        box-shadow: 0 0 120px 24px rgba(45,212,191,0.12) inset;
+      }
+      body.correct .question { background: linear-gradient(180deg, rgba(3,48,39,0.12), rgba(3,48,39,0.06)); border-color: rgba(3,48,39,0.06); }
+      body.correct input, body.correct button { color: #033027; background: rgba(3,48,39,0.06); }
+      body.correct .content { background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(246,255,251,0.94)); color: #032; border-color: rgba(3,48,39,0.06); }
+
+      /* Burning effect when wrong */
+      @keyframes burn-flicker {
+        0% { filter: hue-rotate(0deg) brightness(1) saturate(1); }
+        50% { filter: hue-rotate(-6deg) brightness(1.08) saturate(1.12); }
+        100% { filter: hue-rotate(0deg) brightness(0.95) saturate(0.9); }
+      }
+      body.burn {
+        animation: burn-flicker 480ms infinite linear;
+        box-shadow: 0 0 60px 8px rgba(255,90,0,0.08) inset;
+        color: #ffedd5;
+      }
+      body.burn .content { background: linear-gradient(180deg, rgba(10,6,4,0.78), rgba(6,3,2,0.72)); color: #ffedd5; }
+      body.burn h1 { text-shadow: 0 2px 18px rgba(255,120,0,0.6); }
+      body.burn input { background: rgba(0,0,0,0.25); color: #ffedd5; box-shadow: 0 6px 30px rgba(255,90,0,0.06); }
+      body.burn::after {
+        content: ""; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,92,20,0.06), rgba(0,0,0,0)); mix-blend-mode: overlay;
+      }
+
+      /* Small accessibility feedback */
+      #status { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main role="main">
+      <div class="content">
+        <h1 class="question" id="question"><span class="fancy">Who is <span style="color:#7fe3d1; font-style:normal">lloyd</span>?</span><span class="sub">One single word — supply it to reveal the truth.</span></h1>
+        <form id="who-form" aria-labelledby="question">
+          <input id="answer" name="answer" type="text" autocomplete="off" placeholder="Type your answer" aria-label="Answer to who is lloyd" />
+          <button type="submit">Answer</button>
+        </form>
+        <p id="hint" style="opacity:.95;margin-top:12px;font-size:0.95rem">Type the single word that answers the question.</p>
+        <div id="status" role="status" aria-live="polite"></div>
+        <div id="success" style="display:none;margin-top:18px;">
+          <p id="water-msg" style="margin:0 0 12px;font-weight:700;letter-spacing:0.02em">water is good, lloyd is water, lloyd is good</p>
+          <button id="game-btn" type="button" data-href="./game.html" style="padding:10px 16px;border-radius:10px;border:none;cursor:pointer;background:#0bbf9a;color:#032;font-weight:700;">Play the Game</button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      (function(){
+        const form = document.getElementById('who-form');
+        const input = document.getElementById('answer');
+        const status = document.getElementById('status');
+
+        // Use embedded SVG data-URLs for local visuals (replace with local GIF files later if desired)
+        const waterSVG = `
+<svg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 800 600'>
+  <defs>
+    <linearGradient id='g' x1='0' x2='0' y1='0' y2='1'>
+      <stop offset='0' stop-color='#dffaf0'/>
+      <stop offset='1' stop-color='#bff8df'/>
+    </linearGradient>
+  </defs>
+  <rect width='100%' height='100%' fill='url(#g)' />
+  <g id='waves' transform='translate(0,0)' fill='none' stroke='rgba(255,255,255,0.12)' stroke-width='40' stroke-linecap='round'>
+    <path d='M0 300 C200 260 400 340 800 300' />
+    <path d='M0 350 C200 310 400 390 800 350' opacity='0.6' />
+  </g>
+  <animate xlink:href='#waves' attributeName='transform' type='translate' from='0 0' to='-200 0' dur='6s' repeatCount='indefinite' />
+</svg>`;
+
+        const fireSVG = `
+<svg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 800 600'>
+  <defs>
+    <radialGradient id='fg' cx='50%' cy='20%'>
+      <stop offset='0' stop-color='#ffb07a' />
+      <stop offset='0.4' stop-color='#ff7a18' />
+      <stop offset='1' stop-color='#4b0000' />
+    </radialGradient>
+  </defs>
+  <rect width='100%' height='100%' fill='#120602' />
+  <g id='flames' fill='url(#fg)' opacity='0.85'>
+    <ellipse cx='50%' cy='62%' rx='260' ry='320' />
+    <ellipse cx='40%' cy='68%' rx='180' ry='220' opacity='0.9' />
+    <ellipse cx='60%' cy='68%' rx='160' ry='200' opacity='0.85' />
+  </g>
+  <animate xlink:href='#flames' attributeName='opacity' values='0.72;0.95;0.7' dur='0.6s' repeatCount='indefinite' />
+</svg>`;
+
+        // Use the GIF URLs requested by the user
+        const WATER_BG = 'https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExZGtvN2pnMGRpb3ZvenF1Zjd3cThvazR2ZXhrYmh4MGk3MXgyYjVtZiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/46hpy8xB3MiHfruixn/giphy.gif';
+        const FIRE_BG = 'https://usagif.com/wp-content/uploads/fire-51.gif';
+
+        // Preload backgrounds
+        const _preload = (src) => { const i = new Image(); i.src = src; };
+        _preload(WATER_BG); _preload(FIRE_BG);
+
+        function clearBg(){
+          document.body.classList.remove('correct','burn');
+          document.body.style.backgroundImage = '';
+          document.body.style.backgroundSize = '';
+          document.body.style.backgroundPosition = '';
+          document.body.style.backgroundRepeat = '';
+          status.textContent = '';
+        }
+
+        function setState(state, message){
+          // remove classes and reset inline bg first
+          document.body.classList.remove('correct','burn');
+          if(state === 'correct'){
+            document.body.classList.add('correct');
+            document.body.style.backgroundImage = `linear-gradient(rgba(223,250,240,0.18), rgba(191,248,223,0.12)), url(${WATER_BG})`;
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundPosition = 'center';
+            document.body.style.backgroundRepeat = 'no-repeat';
+            status.textContent = message || 'Correct — water.';
+            // reveal water affirmation and play button
+            const success = document.getElementById('success');
+            if(success){ success.style.display = 'block'; }
+          } else if(state === 'burn'){
+            document.body.classList.add('burn');
+            document.body.style.backgroundImage = `linear-gradient(rgba(30,8,0,0.28), rgba(10,3,0,0.36)), url(${FIRE_BG})`;
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundPosition = 'center';
+            document.body.style.backgroundRepeat = 'no-repeat';
+              status.textContent = message || 'Incorrect — burning.';
+              // hide success elements if present
+              const success = document.getElementById('success');
+              if(success){ success.style.display = 'none'; }
+          } else {
+            clearBg();
+          }
+        }
+
+        form.addEventListener('submit', function(e){
+          e.preventDefault();
+          const val = (input.value || '').trim().toLowerCase();
+          if(val === '') { setState(null, 'Please enter an answer.'); return; }
+          if(val === 'water') {
+            setState('correct', 'Correct — the page lights up green.');
+          } else {
+            setState('burn', 'Incorrect — the page is burning.');
+          }
+        });
+
+        // allow Escape to clear
+        input.addEventListener('keydown', function(e){
+          if(e.key === 'Escape') { input.value=''; setState(null,''); }
+        });
+
+        // ensure Play button navigates reliably
+        const gameBtn = document.getElementById('game-btn');
+        if(gameBtn){
+          gameBtn.addEventListener('click', function(){
+            const href = gameBtn.dataset.href || './game.html';
+            window.location.href = href;
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
